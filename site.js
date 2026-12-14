@@ -18,7 +18,9 @@
     scheduleDraw();
   }));
 
+  // Opens the visitor's email app with the message ready to send to Ana.
   const form = document.querySelector('.contact-form');
+  const inbox = 'ana.cornea10@gmail.com';
   form.addEventListener('submit', event => {
     event.preventDefault();
     const name = form.elements.namedItem('name');
@@ -28,17 +30,17 @@
       field.value = field.value.trim();
     }
     if (!form.reportValidity()) return;
-    const output = form.querySelector('output');
-    output.textContent = `${name.value}\n${email.value}\n\n${message.value}`;
-    output.hidden = false;
-    copy(form.querySelector('.form-status'), 'Mesaj pregătit mai jos. Nu a fost trimis; îl poți copia.', 'Your draft is below. It has not been sent; you can copy it.');
+    const ro = document.documentElement.lang === 'ro';
+    const subject = ro ? `Mesaj de la ${name.value}` : `Message from ${name.value}`;
+    const body = `${message.value}\n\n${name.value}\n${email.value}`;
+    window.location.href = `mailto:${inbox}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    copy(form.querySelector('.form-status'),
+      `Dacă aplicația de email nu s-a deschis, scrie-mi la ${inbox}.`,
+      `If your email app didn't open, write to me at ${inbox}.`);
   });
   form.addEventListener('input', () => {
-    form.querySelector('output').hidden = true;
-    const status = form.querySelector('.form-status');
-    copy(status, '', '');
+    copy(form.querySelector('.form-status'), '', '');
   });
-  form.querySelector('button').disabled = false;
 
   // A responsive SVG path needs measured endpoints to meet the title and signature.
   const thread = paper.querySelector('.cutting-thread');
