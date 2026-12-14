@@ -42,6 +42,52 @@
     copy(form.querySelector('.form-status'), '', '');
   });
 
+  // Drawings are drawn in, line by line, when they scroll into view.
+  const motionOK = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const drawings = paper.querySelectorAll('.step-illustration svg, .drawn-pattern svg, .drawn-tool svg');
+  drawings.forEach(svg => {
+    let i = 0;
+    svg.querySelectorAll('path, ellipse, circle, rect').forEach(shape => {
+      if (shape.matches('.paper-fill, .cloth-fill, .seam-stroke, .pin-fill, .accent-stroke, .fine-stroke')) return;
+      shape.setAttribute('pathLength', '1');
+      shape.classList.add('draw-line');
+      shape.style.setProperty('--i', String(i++));
+    });
+  });
+  const drawTargets = [...paper.querySelectorAll('.process article, .hero-pattern, .hero .drawn-tool')];
+  if ('IntersectionObserver' in window && motionOK()) {
+    drawTargets.forEach(el => el.classList.add('will-draw'));
+    const drawObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-drawn');
+      drawObserver.unobserve(entry.target);
+    }), { rootMargin: '0px 0px -12% 0px' });
+    drawTargets.forEach(el => drawObserver.observe(el));
+  }
+
+  // Pinned cards sway with scroll speed and settle back like hanging paper.
+  const cards = [...paper.querySelectorAll('.gallery figure, .story .about-snapshot')];
+  const swing = cards.map((card, index) => ({ card, angle: 0, speed: 0, side: index % 2 ? -1 : 1, weight: 1 + (index % 3) * .25 }));
+  let swayFrame = 0;
+  let swayLastY = window.scrollY;
+  function sway() {
+    const delta = window.scrollY - swayLastY;
+    swayLastY = window.scrollY;
+    const push = Math.max(-40, Math.min(40, delta)) * .012;
+    let moving = Math.abs(delta) > .5;
+    swing.forEach(item => {
+      item.speed += push * item.side * item.weight - item.angle * .06;
+      item.speed *= .88;
+      item.angle = Math.max(-3.5, Math.min(3.5, item.angle + item.speed));
+      if (Math.abs(item.angle) > .01 || Math.abs(item.speed) > .01) moving = true;
+      item.card.style.setProperty('--sway', `${item.angle.toFixed(3)}deg`);
+    });
+    swayFrame = moving ? requestAnimationFrame(sway) : 0;
+  }
+  window.addEventListener('scroll', () => {
+    if (!swayFrame && motionOK()) swayFrame = requestAnimationFrame(sway);
+  }, { passive: true });
+
   // A responsive SVG path needs measured endpoints to meet the title and signature.
   const thread = paper.querySelector('.cutting-thread');
   const path = thread.querySelector('path');
