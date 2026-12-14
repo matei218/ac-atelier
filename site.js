@@ -157,7 +157,9 @@
       y = ry + (y - ry) * lift;
       angle = 90 + turn * lift;
       scale = rScale + (scissorScale - rScale) * lift;
-      logo.classList.toggle('scissors-away', lift > 0 && lift < 1 && overlay.classList.contains('is-cutting'));
+      // The r fades out as the scissors lift off, then eases back in as they glide away.
+      const away = lift <= 0 ? 0 : lift < .12 ? lift / .12 : Math.max(0, 1 - (lift - .12) / .6);
+      logoR.style.opacity = overlay.classList.contains('is-cutting') ? String(1 - away * away * (3 - 2 * away)) : '';
       // Above the header while leaving the logo, then back behind the page content like the thread.
       overlay.classList.toggle('leaving-logo', lift < 1);
     }
@@ -171,7 +173,7 @@
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
       setState('is-cutting', false);
-      if (logo) logo.classList.remove('scissors-away');
+      if (logoR) logoR.style.opacity = '';
     }, 220);
     cancelAnimationFrame(scrollFrame);
     scrollFrame = requestAnimationFrame(positionScissors);
