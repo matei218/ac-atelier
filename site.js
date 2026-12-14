@@ -92,59 +92,30 @@
   const thread = paper.querySelector('.cutting-thread');
   const path = thread.querySelector('path');
   const scissors = thread.querySelector('.scroll-scissors');
-  // The scissors travel in a fixed layer above the page, so they can start
-  // from the scissors "r" in the header logo and then follow the thread.
-  const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  overlay.setAttribute('class', 'scissors-overlay');
-  overlay.setAttribute('aria-hidden', 'true');
-  overlay.setAttribute('focusable', 'false');
-  overlay.appendChild(scissors);
-  document.body.appendChild(overlay);
-  const logo = document.querySelector('.site-menu .logo');
-  const logoR = logo && logo.querySelector('.scissor-r');
-  const setState = (name, on) => { thread.classList.toggle(name, on); overlay.classList.toggle(name, on); };
-  // The first stretch of thread runs from the logo's r down to where the page's thread begins.
-  // It sits in its own fixed layer so it can be seen over the header at the top of the page.
   const NS = 'http://www.w3.org/2000/svg';
-  const leadLayer = document.createElementNS(NS, 'svg');
-  leadLayer.setAttribute('class', 'thread-lead');
-  leadLayer.setAttribute('aria-hidden', 'true');
-  leadLayer.setAttribute('focusable', 'false');
-  const leadClip = document.createElementNS(NS, 'clipPath');
-  leadClip.id = 'thread-lead-clip';
-  const leadClipRect = document.createElementNS(NS, 'rect');
-  leadClip.appendChild(leadClipRect);
-  const leadPath = document.createElementNS(NS, 'path');
-  leadPath.setAttribute('clip-path', 'url(#thread-lead-clip)');
-  leadLayer.append(leadClip, leadPath);
-  if (logoR) document.body.appendChild(leadLayer);
-  const menu = document.querySelector('.site-menu');
-  let pathStartX = 0;
-  let leadLength = 0;
-  let reachPx = 160;
-  // The scissors finish the lead before its end tucks under the header bar.
-  function leadReach() { return reachPx; }
-  function drawLead() {
-    if (!logoR || !totalLength) return;
-    const box = paper.getBoundingClientRect();
-    // The r sits in the sticky header, so it stays put while the page thread scrolls up to meet it.
-    const r = logoR.getBoundingClientRect();
-    const rx = r.left + r.width * .38;
-    const ry = r.top + r.height * .55;
-    const sx = box.left + pathStartX;
-    const sy = box.top + startY;
-    const k = Math.max(20, (sy - ry) * .55);
-    leadPath.setAttribute('d', `M ${rx} ${ry} C ${rx} ${ry + k}, ${sx} ${sy - k}, ${sx} ${sy}`);
-    leadLength = leadPath.getTotalLength();
-    // Once you scroll, the part of the lead that sits behind the header bar slides away under it.
-    const bar = menu ? menu.getBoundingClientRect().bottom : 0;
-    reachPx = Math.max(50, sy + window.scrollY - bar - 14);
-    const hide = Math.min(1, window.scrollY / 24) * bar;
-    leadClipRect.setAttribute('x', '0');
-    leadClipRect.setAttribute('y', String(hide));
-    leadClipRect.setAttribute('width', String(window.innerWidth));
-    leadClipRect.setAttribute('height', String(Math.max(0, window.innerHeight - hide)));
-  }
+  const make = (tag, attrs, parent) => {
+    const el = document.createElementNS(NS, tag);
+    Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+    if (parent) parent.appendChild(el);
+    return el;
+  };
+  // Scrolling down, the scissors leave a real cut in the paper behind them.
+  // Scrolling up, a needle stitches that cut closed again.
+  const cut = make('g', { class: 'paper-cut' });
+  thread.insertBefore(cut, scissors);
+  const cutShadow = make('path', { class: 'cut-shadow' }, cut);
+  const cutLift = make('path', { class: 'cut-lift' }, cut);
+  const cutLine = make('path', { class: 'cut-line' }, cut);
+  const seamLine = make('path', { class: 'seam-line' }, cut);
+  const stitchMask = make('mask', { id: 'stitch-reach', maskUnits: 'userSpaceOnUse' }, cut);
+  const stitchReach = make('path', { class: 'stitch-reach' }, stitchMask);
+  const stitches = make('path', { class: 'stitches', mask: 'url(#stitch-reach)' }, cut);
+  const cutPaths = [cutShadow, cutLift, cutLine, seamLine, stitchReach, stitches];
+  const needle = make('g', { class: 'scroll-needle' }, thread);
+  const needleBody = make('g', { class: 'needle-body' }, needle);
+  make('path', { class: 'needle-thread', d: 'M-19 0C-30-9-40 8-56 1' }, needleBody);
+  make('path', { class: 'needle-steel', d: 'M23 0-20-1.7Q-25 0-20 1.7Z' }, needleBody);
+  make('ellipse', { class: 'needle-eye', cx: '-19', cy: '0', rx: '2.6', ry: '.6' }, needleBody);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let totalLength = 0;
   let startY = 0;
@@ -156,15 +127,24 @@
   let direction = 1;
   let scrollFrame;
   let hideTimer;
-  function positionScissors() {
-    if (!totalLength || reducedMotion.matches) return;
-    drawLead();
-    const reach = logoR ? leadReach() : 0;
-    const progress = Math.max(0, Math.min(1, (window.scrollY - reach) / Math.max(1, scrollRange - reach)));
-    const targetY = startY + (endY - startY) * progress;
-    setState('at-endpoint', progress >= .998);
-    setState('at-start', window.scrollY <= 1 && !!logoR);
-    // Path Y is monotonic: find the point at the reader's viewport position.
+  // Cut and seam are kept as fractions of the thread, so they survive a resize.
+  // The open cut runs from the start to openEnd, the sewn seam from openEnd to cutEnd.
+  let openEnd = -1;
+  let cutEnd = 0;
+  let snip = null;
+  function showRange(el, from, to) {
+    const length = Math.max(0, to - from);
+    el.setAttribute('stroke-dasharray', length < .5 ? `0 ${totalLength + 10}` : `0 ${from} ${length} ${totalLength + 10}`);
+  }
+  function drawCut() {
+    const open = openEnd * totalLength;
+    const end = cutEnd * totalLength;
+    [cutShadow, cutLift, cutLine].forEach(el => showRange(el, 0, open));
+    showRange(seamLine, open, end);
+    showRange(stitchReach, open, end);
+    if (snip) snip.figure.classList.toggle('tape-snipped', open >= snip.distance);
+  }
+  function distanceAtY(targetY) {
     let low = 0;
     let high = samples.length - 1;
     while (high - low > 1) {
@@ -175,57 +155,55 @@
     const first = samples[low];
     const last = samples[high];
     const fraction = Math.max(0, Math.min(1, (targetY - first.y) / Math.max(.001, last.y - first.y)));
-    const distance = progress === 0 ? 0 : progress === 1 ? totalLength : first.distance + fraction * (last.distance - first.distance);
+    return first.distance + fraction * (last.distance - first.distance);
+  }
+  function positionScissors(fromScroll) {
+    if (!totalLength || reducedMotion.matches) return;
+    const progress = Math.max(0, Math.min(1, window.scrollY / scrollRange));
+    const targetY = startY + (endY - startY) * progress;
+    thread.classList.toggle('at-endpoint', progress <= .002 || progress >= .998);
+    // Path Y is monotonic: find the point at the reader's viewport position.
+    const distance = progress === 0 ? 0 : progress === 1 ? totalLength : distanceAtY(targetY);
     const point = path.getPointAtLength(distance);
     const before = path.getPointAtLength(Math.max(0, distance - 2));
     const after = path.getPointAtLength(Math.min(totalLength, distance + 2));
-    let angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI + (direction < 0 ? 180 : 0);
-    const box = paper.getBoundingClientRect();
-    let x = box.left + point.x;
-    let y = box.top + point.y;
-    let scale = scissorScale;
-    // Over the first stretch of scrolling, the scissors leave the logo's "r",
-    // follow the lead thread down, and then carry on along the page's thread.
-    if (logoR && window.scrollY < reach && leadLength) {
-      const t = Math.min(1, window.scrollY / reach);
-      const lift = t * t * (3 - 2 * t);
-      const at = leadLength * lift;
-      const p = leadPath.getPointAtLength(at);
-      const p0 = leadPath.getPointAtLength(Math.max(0, at - 2));
-      const p1 = leadPath.getPointAtLength(Math.min(leadLength, at + 2));
-      x = p.x;
-      y = p.y;
-      angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI + (direction < 0 ? 180 : 0);
-      const rScale = logoR.getBoundingClientRect().height / 50;
-      scale = rScale + (scissorScale - rScale) * lift;
-      // The r fades out as the scissors lift off, then eases back in as they move away.
-      const away = lift <= 0 ? 0 : lift < .12 ? lift / .12 : Math.max(0, 1 - (lift - .12) / .6);
-      logoR.style.opacity = overlay.classList.contains('is-cutting') ? String(1 - away * away * (3 - 2 * away)) : '';
-    } else if (logoR) {
-      logoR.style.opacity = '';
+    const angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI + (direction < 0 ? 180 : 0);
+    const transform = `translate(${point.x} ${point.y}) rotate(${angle}) scale(${scissorScale})`;
+    scissors.setAttribute('transform', transform);
+    needle.setAttribute('transform', transform);
+    const at = distance / totalLength;
+    if (openEnd < 0) {
+      // Arriving part way down the page, the paper above is already cut.
+      openEnd = cutEnd = at;
+    } else if (fromScroll === true) {
+      if (direction > 0) {
+        openEnd = Math.max(openEnd, at);
+        cutEnd = Math.max(cutEnd, at);
+      } else {
+        openEnd = Math.min(openEnd, at);
+      }
     }
-    // Above the header while on the lead, then back behind the page content like the thread.
-    overlay.classList.toggle('leaving-logo', !!logoR && window.scrollY < reach);
-    scissors.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${scale})`);
+    drawCut();
   }
   window.addEventListener('scroll', () => {
     direction = window.scrollY < lastScrollY ? -1 : 1;
     lastScrollY = window.scrollY;
     if (reducedMotion.matches) return;
-    setState('is-cutting', true);
+    thread.classList.add('is-cutting');
+    thread.classList.toggle('is-sewing', direction < 0);
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => {
-      setState('is-cutting', false);
-      if (logoR) logoR.style.opacity = '';
-    }, 220);
+    hideTimer = setTimeout(() => thread.classList.remove('is-cutting', 'is-sewing'), 220);
     cancelAnimationFrame(scrollFrame);
-    scrollFrame = requestAnimationFrame(positionScissors);
+    scrollFrame = requestAnimationFrame(() => positionScissors(true));
   }, { passive: true });
   reducedMotion.addEventListener('change', () => {
-    setState('is-cutting', false);
+    thread.classList.remove('is-cutting', 'is-sewing');
     cancelAnimationFrame(scrollFrame);
     clearTimeout(hideTimer);
-    if (!reducedMotion.matches) positionScissors();
+    if (reducedMotion.matches) {
+      [cutShadow, cutLift, cutLine, seamLine, stitchReach].forEach(el => el.setAttribute('stroke-dasharray', `0 ${totalLength + 10}`));
+      if (snip) snip.figure.classList.remove('tape-snipped');
+    } else positionScissors();
   });
   function drawThread() {
     const rect = paper.getBoundingClientRect();
@@ -242,7 +220,7 @@
     // the page edge or underneath the headline's opaque text surface.
     startY = compact ? Math.max(26, heading.top - rect.top - 30) : heading.top - rect.top + 30;
     endY = Math.min(height - 20, signature.bottom - rect.top + 20);
-    const startX = pathStartX = compact ? Math.max(28, heading.left - rect.left + 26) : Math.max(26, heading.left - rect.left - 24);
+    const startX = compact ? Math.max(28, heading.left - rect.left + 26) : Math.max(26, heading.left - rect.left - 24);
     const endX = signature.left - rect.left + signature.width / 2;
     const swings = [0.84, 0.24, 0.77, 0.15, 0.82, 0.3, endX / width];
     let x = startX;
@@ -257,10 +235,21 @@
       y = nextY;
     });
     path.setAttribute('d', d);
+    cutPaths.forEach(el => el.setAttribute('d', d));
     totalLength = path.getTotalLength();
     samples = Array.from({ length: 193 }, (_, i) => {
       const distance = totalLength * i / 192;
       return { distance, y: path.getPointAtLength(distance).y };
+    });
+    // One pinned card gets its tape snipped when the cut passes it: the one the thread runs closest to.
+    if (snip) snip.figure.classList.remove('tape-snipped');
+    snip = null;
+    paper.querySelectorAll('.gallery figure').forEach(figure => {
+      const box = figure.getBoundingClientRect();
+      const tapeY = box.top - rect.top + 2;
+      const distance = distanceAtY(tapeY);
+      const gap = Math.abs(path.getPointAtLength(distance).x - (box.left - rect.left + box.width * .4 + 32));
+      if (!snip || gap < snip.gap) snip = { figure, distance, gap };
     });
     scissorScale = width < 650 ? .7 : .85;
     scrollRange = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
