@@ -3173,37 +3173,27 @@ body {
   stroke-linecap:butt;
 }
 .cutting-thread .cut-shadow {
-  stroke:#5a4a30;
-  stroke-width:3.2;
-  opacity:.16;
-  transform:translate(1.3px, 1.8px);
-  filter:blur(1px);
+  stroke:#c4b89b;
+  stroke-width:5.5;
+  opacity:.6;
+  filter:blur(1.2px);
 }
 .cutting-thread .cut-lift {
-  stroke:#fffdf5;
-  stroke-width:1.8;
-  transform:translate(-.9px, -1.1px);
+  stroke:#fffdf7;
+  stroke-width:2.2;
+  opacity:.9;
+  transform:translate(-1.6px, -2px);
 }
 .cutting-thread .cut-line {
-  stroke:#3f382c;
-  stroke-width:1.05;
-  opacity:.72;
+  stroke:#9c8f72;
+  stroke-width:1.4;
+  opacity:.45;
+  transform:translate(.6px, .8px);
 }
-.cutting-thread .seam-line {
-  stroke:#3f382c;
-  stroke-width:.7;
-  opacity:.3;
-}
-.cutting-thread .stitch-reach {
-  stroke:#fff;
-  stroke-width:14;
-}
+.cutting-thread .seam-line,
+.cutting-thread .stitch-reach,
 .cutting-thread .stitches {
-  stroke:#9a5b3e;
-  stroke-width:1.7;
-  stroke-dasharray:5 4.5;
-  stroke-linecap:round;
-  opacity:.85;
+  display:none;
 }
 .scroll-needle {
   opacity:0;
@@ -3220,7 +3210,7 @@ body {
 }
 .scroll-needle .needle-thread {
   fill:none;
-  stroke:#9a5b3e;
+  stroke:#8b806a;
   stroke-width:1.5;
   stroke-linecap:round;
 }
