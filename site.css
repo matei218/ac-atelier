@@ -2999,12 +2999,14 @@ button, input, textarea, select {
    Edge to edge: one paper surface for the whole window. The header bar spans
    the full width while its content keeps the page's content width.
    --------------------------------------------------------------------------- */
-html, body {
+html {
   background-color:#f4f0e5;
-}
-body {
   background-image:radial-gradient(#76674813 .6px,transparent .8px);
   background-size:5px 5px;
+}
+body {
+  /* Transparent so the scissors layer can pass behind the page content. */
+  background:transparent;
 }
 .paper.scrapbook {
   background:transparent;
@@ -3153,7 +3155,8 @@ body {
 }
 .site-menu .logo .scissor-r {
   display:inline-block;
-  width:calc(1em * var(--r-width, .46));
+  width:calc(1em * 26 / 60);
+  transition:opacity .15s ease;
   height:1em;
   vertical-align:-.2em;
   overflow:visible;
@@ -3162,4 +3165,28 @@ body {
   .site-menu .logo {
     font-size:22px;
   }
+}
+
+/* The page's travelling scissors live in a fixed layer so they can start from
+   the logo's scissors r and then follow the thread down the page. */
+.scissors-overlay {
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:60;
+  overflow:visible;
+}
+.scissors-overlay.at-endpoint .scroll-scissors {
+  opacity:1;
+}
+.scissors-overlay.at-start .scroll-scissors {
+  opacity:0;
+}
+.site-menu .logo.scissors-away .scissor-r {
+  opacity:0;
+}
+.scissors-overlay:not(.leaving-logo) {
+  z-index:-1;
 }
