@@ -103,6 +103,48 @@
   const logo = document.querySelector('.site-menu .logo');
   const logoR = logo && logo.querySelector('.scissor-r');
   const setState = (name, on) => { thread.classList.toggle(name, on); overlay.classList.toggle(name, on); };
+  // The first stretch of thread runs from the logo's r down to where the page's thread begins.
+  // It sits in its own fixed layer so it can be seen over the header at the top of the page.
+  const NS = 'http://www.w3.org/2000/svg';
+  const leadLayer = document.createElementNS(NS, 'svg');
+  leadLayer.setAttribute('class', 'thread-lead');
+  leadLayer.setAttribute('aria-hidden', 'true');
+  leadLayer.setAttribute('focusable', 'false');
+  const leadClip = document.createElementNS(NS, 'clipPath');
+  leadClip.id = 'thread-lead-clip';
+  const leadClipRect = document.createElementNS(NS, 'rect');
+  leadClip.appendChild(leadClipRect);
+  const leadPath = document.createElementNS(NS, 'path');
+  leadPath.setAttribute('clip-path', 'url(#thread-lead-clip)');
+  leadLayer.append(leadClip, leadPath);
+  if (logoR) document.body.appendChild(leadLayer);
+  const menu = document.querySelector('.site-menu');
+  let pathStartX = 0;
+  let leadLength = 0;
+  let reachPx = 160;
+  // The scissors finish the lead before its end tucks under the header bar.
+  function leadReach() { return reachPx; }
+  function drawLead() {
+    if (!logoR || !totalLength) return;
+    const box = paper.getBoundingClientRect();
+    // The r sits in the sticky header, so it stays put while the page thread scrolls up to meet it.
+    const r = logoR.getBoundingClientRect();
+    const rx = r.left + r.width * .38;
+    const ry = r.top + r.height * .55;
+    const sx = box.left + pathStartX;
+    const sy = box.top + startY;
+    const k = Math.max(20, (sy - ry) * .55);
+    leadPath.setAttribute('d', `M ${rx} ${ry} C ${rx} ${ry + k}, ${sx} ${sy - k}, ${sx} ${sy}`);
+    leadLength = leadPath.getTotalLength();
+    // Once you scroll, the part of the lead that sits behind the header bar slides away under it.
+    const bar = menu ? menu.getBoundingClientRect().bottom : 0;
+    reachPx = Math.max(50, sy + window.scrollY - bar - 14);
+    const hide = Math.min(1, window.scrollY / 24) * bar;
+    leadClipRect.setAttribute('x', '0');
+    leadClipRect.setAttribute('y', String(hide));
+    leadClipRect.setAttribute('width', String(window.innerWidth));
+    leadClipRect.setAttribute('height', String(Math.max(0, window.innerHeight - hide)));
+  }
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let totalLength = 0;
   let startY = 0;
@@ -116,10 +158,12 @@
   let hideTimer;
   function positionScissors() {
     if (!totalLength || reducedMotion.matches) return;
-    const progress = Math.max(0, Math.min(1, window.scrollY / scrollRange));
+    drawLead();
+    const reach = logoR ? leadReach() : 0;
+    const progress = Math.max(0, Math.min(1, (window.scrollY - reach) / Math.max(1, scrollRange - reach)));
     const targetY = startY + (endY - startY) * progress;
     setState('at-endpoint', progress >= .998);
-    setState('at-start', progress <= .002 && !!logoR);
+    setState('at-start', window.scrollY <= 1 && !!logoR);
     // Path Y is monotonic: find the point at the reader's viewport position.
     let low = 0;
     let high = samples.length - 1;
@@ -140,29 +184,28 @@
     let x = box.left + point.x;
     let y = box.top + point.y;
     let scale = scissorScale;
-    // Over the first stretch of scrolling, the scissors leave the logo's "r"
-    // and glide onto the thread. The r hides while they are close to it.
-    let lift = 1;
-    if (logoR) {
-      const reach = Math.min(320, Math.max(140, window.innerHeight * .35));
+    // Over the first stretch of scrolling, the scissors leave the logo's "r",
+    // follow the lead thread down, and then carry on along the page's thread.
+    if (logoR && window.scrollY < reach && leadLength) {
       const t = Math.min(1, window.scrollY / reach);
-      lift = t * t * (3 - 2 * t);
-      const r = logoR.getBoundingClientRect();
-      const rx = r.left + r.width * .38;
-      const ry = r.top + r.height * .4;
-      const rScale = r.height / 50;
-      let turn = angle - 90;
-      turn = ((turn + 540) % 360) - 180;
-      x = rx + (x - rx) * lift;
-      y = ry + (y - ry) * lift;
-      angle = 90 + turn * lift;
+      const lift = t * t * (3 - 2 * t);
+      const at = leadLength * lift;
+      const p = leadPath.getPointAtLength(at);
+      const p0 = leadPath.getPointAtLength(Math.max(0, at - 2));
+      const p1 = leadPath.getPointAtLength(Math.min(leadLength, at + 2));
+      x = p.x;
+      y = p.y;
+      angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI + (direction < 0 ? 180 : 0);
+      const rScale = logoR.getBoundingClientRect().height / 50;
       scale = rScale + (scissorScale - rScale) * lift;
-      // The r fades out as the scissors lift off, then eases back in as they glide away.
+      // The r fades out as the scissors lift off, then eases back in as they move away.
       const away = lift <= 0 ? 0 : lift < .12 ? lift / .12 : Math.max(0, 1 - (lift - .12) / .6);
       logoR.style.opacity = overlay.classList.contains('is-cutting') ? String(1 - away * away * (3 - 2 * away)) : '';
-      // Above the header while leaving the logo, then back behind the page content like the thread.
-      overlay.classList.toggle('leaving-logo', lift < 1);
+    } else if (logoR) {
+      logoR.style.opacity = '';
     }
+    // Above the header while on the lead, then back behind the page content like the thread.
+    overlay.classList.toggle('leaving-logo', !!logoR && window.scrollY < reach);
     scissors.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${scale})`);
   }
   window.addEventListener('scroll', () => {
@@ -199,7 +242,7 @@
     // the page edge or underneath the headline's opaque text surface.
     startY = compact ? Math.max(26, heading.top - rect.top - 30) : heading.top - rect.top + 30;
     endY = Math.min(height - 20, signature.bottom - rect.top + 20);
-    const startX = compact ? Math.max(28, heading.left - rect.left + 26) : Math.max(26, heading.left - rect.left - 24);
+    const startX = pathStartX = compact ? Math.max(28, heading.left - rect.left + 26) : Math.max(26, heading.left - rect.left - 24);
     const endX = signature.left - rect.left + signature.width / 2;
     const swings = [0.84, 0.24, 0.77, 0.15, 0.82, 0.3, endX / width];
     let x = startX;
