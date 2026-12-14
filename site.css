@@ -2994,3 +2994,150 @@ button, input, textarea, select {
 .revision-five .contact .contact-email a:focus-visible {
   text-decoration-thickness:2px;
 }
+
+/* ---------------------------------------------------------------------------
+   Edge to edge: one paper surface for the whole window. The header bar spans
+   the full width while its content keeps the page's content width.
+   --------------------------------------------------------------------------- */
+html, body {
+  background-color:#f4f0e5;
+}
+body {
+  background-image:radial-gradient(#76674813 .6px,transparent .8px);
+  background-size:5px 5px;
+}
+.paper.scrapbook {
+  background:transparent;
+  margin-bottom:0;
+  box-shadow:none;
+}
+.scrapbook:before {
+  display:none;
+}
+.site-menu {
+  max-width:none;
+  margin:0;
+  background:#f4f0e5f2;
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+}
+.site-menu .masthead {
+  max-width:var(--page-width);
+  margin-left:auto;
+  margin-right:auto;
+}
+
+/* ---------------------------------------------------------------------------
+   Pinned cards sway a little as the page scrolls, like paper on a board.
+   site.js sets --sway. The individual rotate property adds to each card's
+   existing tilt instead of replacing it.
+   --------------------------------------------------------------------------- */
+.gallery figure, .story .about-snapshot {
+  rotate:var(--sway, 0deg);
+  transform-origin:50% 0;
+  will-change:rotate;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .gallery figure img, .story .about-snapshot img {
+    transition:scale .5s cubic-bezier(.2,.7,.2,1);
+  }
+  .gallery figure:hover img {
+    scale:1.04;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Drawings come to life. Each line is drawn in when it scrolls into view,
+   paper shapes fade in behind it, and a few tools keep moving gently.
+   site.js adds .will-draw and .is-drawn.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion:no-preference) {
+  .will-draw .draw-line {
+    stroke-dasharray:1;
+    stroke-dashoffset:1;
+    transition:stroke-dashoffset 1.6s cubic-bezier(.45,.05,.25,1);
+    transition-delay:calc(var(--i, 0) * 90ms);
+  }
+  .will-draw .paper-fill, .will-draw .cloth-fill, .will-draw .seam-stroke,
+  .will-draw .pin-fill, .will-draw .accent-stroke, .will-draw .fine-stroke {
+    opacity:0;
+    transition:opacity .9s ease;
+  }
+  .will-draw .seam-stroke, .will-draw .accent-stroke, .will-draw .fine-stroke {
+    transition-delay:.9s;
+  }
+  .will-draw .pin-fill {
+    transition-delay:1.3s;
+  }
+  .will-draw.is-drawn .draw-line {
+    stroke-dashoffset:0;
+  }
+  .will-draw.is-drawn :is(.paper-fill, .cloth-fill, .seam-stroke, .pin-fill, .accent-stroke, .fine-stroke) {
+    opacity:1;
+  }
+
+  /* Hero tools drift slightly, as if someone just set them down. */
+  .hero .pencil svg {
+    animation:pencil-drift 7s ease-in-out infinite alternate;
+    transform-origin:50% 85%;
+  }
+  .hero .ruler svg {
+    animation:ruler-drift 9s ease-in-out infinite alternate;
+    transform-origin:50% 50%;
+  }
+  .hero-pattern .drawn-pattern svg {
+    animation:pattern-float 8s ease-in-out infinite alternate;
+  }
+
+  /* Process steps. The scissors snip, the pins wobble, the tape breathes. */
+  .step-illustration svg {
+    transition:translate .5s cubic-bezier(.2,.7,.2,1), rotate .5s cubic-bezier(.2,.7,.2,1);
+  }
+  .process article:hover .step-illustration svg {
+    translate:0 -4px;
+    rotate:-2deg;
+  }
+  .process article:nth-child(3).is-drawn .step-illustration g[transform] {
+    animation:fabric-snip 3.2s ease-in-out 1.8s infinite;
+  }
+  .process article:nth-child(4).is-drawn .pin-fill {
+    animation:pin-wobble 2.6s ease-in-out 1.6s infinite alternate;
+    transform-box:fill-box;
+    transform-origin:50% 50%;
+  }
+  .process article:nth-child(1).is-drawn .accent-stroke {
+    animation:tape-breathe 3s ease-in-out 1.8s infinite alternate;
+  }
+}
+@keyframes pencil-drift {
+  from { transform:rotate(-1.5deg) translateY(0); }
+  to { transform:rotate(2deg) translateY(-6px); }
+}
+@keyframes ruler-drift {
+  from { transform:rotate(0deg); }
+  to { transform:rotate(-1.5deg) translateY(4px); }
+}
+@keyframes pattern-float {
+  from { transform:translateY(0) rotate(0deg); }
+  to { transform:translateY(-8px) rotate(1.5deg); }
+}
+@keyframes fabric-snip {
+  0%, 70%, 100% { translate:0 0; }
+  78% { translate:-3px 2px; }
+  86% { translate:0 0; }
+  92% { translate:-3px 2px; }
+}
+@keyframes pin-wobble {
+  from { scale:1; }
+  to { scale:1.5; }
+}
+@keyframes tape-breathe {
+  from { opacity:1; }
+  to { opacity:.55; }
+}
+@media (min-width:720px) {
+  .site-menu .masthead {
+    padding-left:min(7%, calc(var(--page-width) * .07));
+    padding-right:min(7%, calc(var(--page-width) * .07));
+  }
+}
