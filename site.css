@@ -3141,3 +3141,25 @@ body {
     padding-right:min(7%, calc(var(--page-width) * .07));
   }
 }
+
+/* Logo: plain "Atelier Ana Cornea", with a pair of open scissors as the r. */
+.site-menu .logo {
+  color:#2f3d33;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.site-menu .logo em {
+  color:#6b705f;
+}
+.site-menu .logo .scissor-r {
+  display:inline-block;
+  width:calc(1em * var(--r-width, .46));
+  height:1em;
+  vertical-align:-.2em;
+  overflow:visible;
+}
+@media (min-width:720px) {
+  .site-menu .logo {
+    font-size:22px;
+  }
+}
