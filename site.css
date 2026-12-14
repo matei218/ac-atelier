@@ -2999,12 +2999,14 @@ button, input, textarea, select {
    Edge to edge: one paper surface for the whole window. The header bar spans
    the full width while its content keeps the page's content width.
    --------------------------------------------------------------------------- */
-html, body {
+html {
   background-color:#f4f0e5;
-}
-body {
   background-image:radial-gradient(#76674813 .6px,transparent .8px);
   background-size:5px 5px;
+}
+body {
+  /* Transparent so the scissors layer can pass behind the page content. */
+  background:transparent;
 }
 .paper.scrapbook {
   background:transparent;
@@ -3140,4 +3142,51 @@ body {
     padding-left:min(7%, calc(var(--page-width) * .07));
     padding-right:min(7%, calc(var(--page-width) * .07));
   }
+}
+
+/* Logo: plain "Atelier Ana Cornea", with a pair of open scissors as the r. */
+.site-menu .logo {
+  color:#2f3d33;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.site-menu .logo em {
+  color:#6b705f;
+}
+.site-menu .logo .scissor-r {
+  display:inline-block;
+  width:calc(1em * 26 / 60);
+  transition:opacity .15s ease;
+  height:1em;
+  vertical-align:-.2em;
+  overflow:visible;
+}
+@media (min-width:720px) {
+  .site-menu .logo {
+    font-size:22px;
+  }
+}
+
+/* The page's travelling scissors live in a fixed layer so they can start from
+   the logo's scissors r and then follow the thread down the page. */
+.scissors-overlay {
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:60;
+  overflow:visible;
+}
+.scissors-overlay.at-endpoint .scroll-scissors {
+  opacity:1;
+}
+.scissors-overlay.at-start .scroll-scissors {
+  opacity:0;
+}
+.site-menu .logo.scissors-away .scissor-r {
+  opacity:0;
+}
+.scissors-overlay:not(.leaving-logo) {
+  z-index:-1;
 }

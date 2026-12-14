@@ -92,6 +92,17 @@
   const thread = paper.querySelector('.cutting-thread');
   const path = thread.querySelector('path');
   const scissors = thread.querySelector('.scroll-scissors');
+  // The scissors travel in a fixed layer above the page, so they can start
+  // from the scissors "r" in the header logo and then follow the thread.
+  const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  overlay.setAttribute('class', 'scissors-overlay');
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.setAttribute('focusable', 'false');
+  overlay.appendChild(scissors);
+  document.body.appendChild(overlay);
+  const logo = document.querySelector('.site-menu .logo');
+  const logoR = logo && logo.querySelector('.scissor-r');
+  const setState = (name, on) => { thread.classList.toggle(name, on); overlay.classList.toggle(name, on); };
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let totalLength = 0;
   let startY = 0;
@@ -107,7 +118,8 @@
     if (!totalLength || reducedMotion.matches) return;
     const progress = Math.max(0, Math.min(1, window.scrollY / scrollRange));
     const targetY = startY + (endY - startY) * progress;
-    thread.classList.toggle('at-endpoint', progress <= .002 || progress >= .998);
+    setState('at-endpoint', progress >= .998);
+    setState('at-start', progress <= .002 && !!logoR);
     // Path Y is monotonic: find the point at the reader's viewport position.
     let low = 0;
     let high = samples.length - 1;
@@ -123,21 +135,49 @@
     const point = path.getPointAtLength(distance);
     const before = path.getPointAtLength(Math.max(0, distance - 2));
     const after = path.getPointAtLength(Math.min(totalLength, distance + 2));
-    const angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI + (direction < 0 ? 180 : 0);
-    scissors.setAttribute('transform', `translate(${point.x} ${point.y}) rotate(${angle}) scale(${scissorScale})`);
+    let angle = Math.atan2(after.y - before.y, after.x - before.x) * 180 / Math.PI + (direction < 0 ? 180 : 0);
+    const box = paper.getBoundingClientRect();
+    let x = box.left + point.x;
+    let y = box.top + point.y;
+    let scale = scissorScale;
+    // Over the first stretch of scrolling, the scissors leave the logo's "r"
+    // and glide onto the thread. The r hides while they are close to it.
+    let lift = 1;
+    if (logoR) {
+      const reach = Math.min(320, Math.max(140, window.innerHeight * .35));
+      const t = Math.min(1, window.scrollY / reach);
+      lift = t * t * (3 - 2 * t);
+      const r = logoR.getBoundingClientRect();
+      const rx = r.left + r.width * .38;
+      const ry = r.top + r.height * .4;
+      const rScale = r.height / 50;
+      let turn = angle - 90;
+      turn = ((turn + 540) % 360) - 180;
+      x = rx + (x - rx) * lift;
+      y = ry + (y - ry) * lift;
+      angle = 90 + turn * lift;
+      scale = rScale + (scissorScale - rScale) * lift;
+      logo.classList.toggle('scissors-away', lift > 0 && lift < 1 && overlay.classList.contains('is-cutting'));
+      // Above the header while leaving the logo, then back behind the page content like the thread.
+      overlay.classList.toggle('leaving-logo', lift < 1);
+    }
+    scissors.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${scale})`);
   }
   window.addEventListener('scroll', () => {
     direction = window.scrollY < lastScrollY ? -1 : 1;
     lastScrollY = window.scrollY;
     if (reducedMotion.matches) return;
-    thread.classList.add('is-cutting');
+    setState('is-cutting', true);
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => thread.classList.remove('is-cutting'), 220);
+    hideTimer = setTimeout(() => {
+      setState('is-cutting', false);
+      if (logo) logo.classList.remove('scissors-away');
+    }, 220);
     cancelAnimationFrame(scrollFrame);
     scrollFrame = requestAnimationFrame(positionScissors);
   }, { passive: true });
   reducedMotion.addEventListener('change', () => {
-    thread.classList.remove('is-cutting');
+    setState('is-cutting', false);
     cancelAnimationFrame(scrollFrame);
     clearTimeout(hideTimer);
     if (!reducedMotion.matches) positionScissors();
