@@ -3156,7 +3156,7 @@ body {
 .site-menu .logo .scissor-r {
   display:inline-block;
   width:calc(1em * 26 / 60);
-  transition:opacity .15s ease;
+  transition:opacity .2s ease-out;
   height:1em;
   vertical-align:-.2em;
   overflow:visible;
@@ -3182,9 +3182,6 @@ body {
   opacity:1;
 }
 .scissors-overlay.at-start .scroll-scissors {
-  opacity:0;
-}
-.site-menu .logo.scissors-away .scissor-r {
   opacity:0;
 }
 .scissors-overlay:not(.leaving-logo) {
