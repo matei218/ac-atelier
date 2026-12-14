@@ -110,6 +110,34 @@
   const stitchMask = make('mask', { id: 'stitch-reach', maskUnits: 'userSpaceOnUse' }, cut);
   const stitchReach = make('path', { class: 'stitch-reach' }, stitchMask);
   const stitches = make('path', { class: 'stitches', mask: 'url(#stitch-reach)' }, cut);
+  // Text punches a soft gap in the lines, so they pass behind words, never through them.
+  const textGap = make('mask', { id: 'thread-text-gap', maskUnits: 'userSpaceOnUse' }, thread);
+  path.setAttribute('mask', 'url(#thread-text-gap)');
+  cut.setAttribute('mask', 'url(#thread-text-gap)');
+  function drawTextGaps(rect, width, height) {
+    textGap.replaceChildren();
+    make('rect', { x: 0, y: 0, width, height, fill: '#fff' }, textGap);
+    const walker = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT, {
+      acceptNode: node => node.nodeValue.trim() && !node.parentElement.closest('svg, script, style') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+    });
+    const range = document.createRange();
+    const pad = 7;
+    const boxes = [...paper.querySelectorAll('.step-illustration svg')].map(el => el.getBoundingClientRect());
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      boxes.push(...range.getClientRects());
+    }
+    {
+      boxes.forEach(box => {
+        if (!box.width || !box.height) return;
+        make('rect', {
+          x: box.left - rect.left - pad, y: box.top - rect.top - pad / 2,
+          width: box.width + pad * 2, height: box.height + pad,
+          rx: 6, fill: '#000'
+        }, textGap);
+      });
+    }
+  }
   const cutPaths = [cutShadow, cutLift, cutLine, seamLine, stitchReach, stitches];
   const needle = make('g', { class: 'scroll-needle' }, thread);
   const needleBody = make('g', { class: 'needle-body' }, needle);
@@ -235,6 +263,7 @@
       y = nextY;
     });
     path.setAttribute('d', d);
+    drawTextGaps(rect, width, height);
     cutPaths.forEach(el => el.setAttribute('d', d));
     totalLength = path.getTotalLength();
     samples = Array.from({ length: 193 }, (_, i) => {
@@ -264,4 +293,6 @@
   window.addEventListener('resize', scheduleDraw);
   paper.querySelectorAll('img').forEach(img => img.addEventListener('load', scheduleDraw));
   drawThread();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleDraw);
+  document.querySelectorAll('.language-buttons button').forEach(el => el.addEventListener('click', () => setTimeout(scheduleDraw, 50)));
 })();
